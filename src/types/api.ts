@@ -137,6 +137,7 @@ export interface Vendor {
   rejection_reason?: string;
   business_email: string;
   phone: string;
+  whatsapp?: string | null;
   address?: string;
   logo?: string;
   website?: string;
@@ -206,6 +207,7 @@ export interface VendorUpdatePayload {
   name?: string;
   business_email?: string;
   phone?: string;
+  whatsapp?: string;
   address?: string;
   logo?: string;
   website?: string;

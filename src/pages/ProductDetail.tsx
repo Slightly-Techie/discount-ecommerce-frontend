@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { AlertCircle, Ban, CheckCircle2, Clock, Heart, ImageOff, Share2, Star, Store, Truck } from "lucide-react";
+import { AlertCircle, Ban, CheckCircle2, Clock, Heart, ImageOff, MapPin, MessageCircle, Phone, Share2, Star, Store, Truck } from "lucide-react";
 
 import { Layout } from "@/components/Layout";
 import { DealCard } from "@/components/DealCard";
@@ -14,6 +14,7 @@ import { productApi } from "@/lib/api";
 import { useDealActions } from "@/hooks/useDealActions";
 import { cn } from "@/lib/utils";
 import { formatGHS } from "@/lib/price";
+import { phoneHref, whatsappHref } from "@/lib/contact";
 import { dealPricing, endDetail, productImage, retailerName, shortDate, stockState } from "@/lib/deal";
 import type { Product } from "@/types/product";
 
@@ -289,6 +290,8 @@ const ProductDetail = () => {
               </div>
             </div>
 
+            {product.vendor && product.source !== "external" && <SoldBy vendor={product.vendor} />}
+
             <section aria-labelledby="about-heading" className="flex flex-col gap-3 border-t pt-4">
               <h2 id="about-heading" className="text-lg font-bold">About this deal</h2>
               {product.description && <p className="whitespace-pre-line text-[15px] leading-6">{product.description}</p>}
@@ -358,3 +361,51 @@ const ProductDetail = () => {
 };
 
 export default ProductDetail;
+
+/** The seller's store and contact details. Payment details only appear once an order is placed. */
+function SoldBy({ vendor }: { vendor: NonNullable<Product["vendor"]> }) {
+  const contactLink =
+    "inline-flex h-11 items-center gap-2 rounded-md border px-4 text-sm font-semibold text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  return (
+    <section aria-labelledby="seller-heading" className="flex flex-col gap-3 rounded-lg border p-4">
+      <h2 id="seller-heading" className="text-sm font-semibold text-muted-foreground">
+        Sold by
+      </h2>
+      <div className="flex items-start gap-3">
+        {vendor.logo ? (
+          <img src={vendor.logo} alt="" className="h-12 w-12 shrink-0 rounded-md object-cover" />
+        ) : (
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-secondary">
+            <Store className="h-5 w-5 text-primary" aria-hidden="true" />
+          </span>
+        )}
+        <div className="flex min-w-0 flex-col gap-0.5 text-sm">
+          <strong className="text-[15px]">{vendor.name}</strong>
+          {vendor.address && (
+            <span className="flex items-center gap-1 text-muted-foreground">
+              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {vendor.address}
+            </span>
+          )}
+          {vendor.about && <p className="mt-1 line-clamp-3">{vendor.about}</p>}
+        </div>
+      </div>
+      {(vendor.phone || vendor.whatsapp) && (
+        <div className="flex flex-wrap gap-2">
+          {vendor.phone && (
+            <a href={phoneHref(vendor.phone)} className={contactLink}>
+              <Phone className="h-4 w-4" aria-hidden="true" />
+              Call {vendor.phone}
+            </a>
+          )}
+          {vendor.whatsapp && (
+            <a href={whatsappHref(vendor.whatsapp)} target="_blank" rel="noreferrer" className={contactLink}>
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              WhatsApp
+            </a>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

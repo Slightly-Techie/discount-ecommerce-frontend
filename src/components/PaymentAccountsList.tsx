@@ -4,7 +4,15 @@ import { Check, Copy, Landmark, Smartphone } from "lucide-react";
 import { formatGHS } from "@/lib/price";
 import type { PaymentAccount } from "@/types/payments";
 
-export function PaymentAccountsList({ accounts, amount }: { accounts: PaymentAccount[]; amount?: string | number }) {
+export function PaymentAccountsList({
+  accounts,
+  amount,
+  payee,
+}: {
+  accounts: PaymentAccount[];
+  amount?: string | number;
+  payee?: string;
+}) {
   const [copied, setCopied] = useState<string | null>(null);
   const copy = async (a: PaymentAccount) => {
     try {
@@ -20,7 +28,8 @@ export function PaymentAccountsList({ accounts, amount }: { accounts: PaymentAcc
     <div className="flex flex-col gap-3">
       {amount !== undefined && (
         <p className="text-[15px]">
-          Send exactly <strong className="tabular-prices">{formatGHS(amount)}</strong> to one of these accounts, then tell us you’ve paid.
+          Send exactly <strong className="tabular-prices">{formatGHS(amount)}</strong>
+          {payee ? ` to ${payee}` : ""} using one of these accounts, then send the payment details below.
         </p>
       )}
       <ul className="flex flex-col gap-2">

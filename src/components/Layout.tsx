@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 import { cn } from "@/lib/utils";
+import { ContactBar } from "@/components/ContactBar";
 import { Footer } from "@/components/Footer";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { MobileTopBar, type MobileBar } from "@/components/MobileTopBar";
@@ -36,6 +37,7 @@ export function Layout({ children, mobileBar = { kind: "home" }, hideTabBar = fa
       >
         Skip to content
       </a>
+      <ContactBar />
       <SiteHeader />
       <MobileTopBar bar={mobileBar} />
       <main id="main" className="flex-1">

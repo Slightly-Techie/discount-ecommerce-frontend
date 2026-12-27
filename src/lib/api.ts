@@ -382,7 +382,8 @@ export const categoryApi = {
   },
 };  
 
-// Manual payments (bank / MoMo transfer, admin-confirmed)
+// Manual payments (bank / MoMo transfer). Shoppers pay each seller directly and the
+// seller confirms; orders for GrottoMore's own products are paid to GrottoMore.
 export const paymentsApi = {
   listAccounts: async (): Promise<PaymentAccount[]> => {
     const response = await api.get('/payments/accounts/');
@@ -401,6 +402,7 @@ export const paymentsApi = {
     return URL.createObjectURL(response.data);
   },
 };
+
 
 // Users API
 export const userApi = {
@@ -600,6 +602,25 @@ export const adminApi = {
     },
     reject: async (id: string, reason: string): Promise<AdminPaymentSubmission> => {
       const response = await api.post(`/payments/admin/submissions/${id}/reject/`, { reason });
+      return response.data;
+    },
+  },
+};
+
+// A seller's own payment accounts and the payments shoppers say they sent them.
+export const vendorPaymentsApi = {
+  accounts: crud<PaymentAccount, string>('/payments/vendor/accounts'),
+  submissions: {
+    list: async (params?: ListParams & { status?: string }): Promise<PaginatedResponse<AdminPaymentSubmission>> => {
+      const response = await api.get('/payments/vendor/submissions/', { params });
+      return response.data;
+    },
+    confirm: async (id: string): Promise<AdminPaymentSubmission> => {
+      const response = await api.post(`/payments/vendor/submissions/${id}/confirm/`);
+      return response.data;
+    },
+    reject: async (id: string, reason: string): Promise<AdminPaymentSubmission> => {
+      const response = await api.post(`/payments/vendor/submissions/${id}/reject/`, { reason });
       return response.data;
     },
   },
