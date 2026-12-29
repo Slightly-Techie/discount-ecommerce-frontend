@@ -1,11 +1,9 @@
 import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { AlertCircle, ImageOff, MapPin, XCircle } from "lucide-react";
 
 import { Layout } from "@/components/Layout";
-import { PaymentAccountsList } from "@/components/PaymentAccountsList";
-import { PaymentProofForm } from "@/components/PaymentProofForm";
+import { SellerPayment } from "@/components/SellerPayment";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,12 +12,11 @@ import { OrderStepper } from "@/components/ui/order-stepper";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsAuthenticated } from "@/hooks/useAuth";
 import { useOrder } from "@/hooks/useOrders";
-import { paymentsApi } from "@/lib/api";
 import { productImage } from "@/lib/deal";
 import { orderBadge, orderDate, orderNumber, orderSteps } from "@/lib/orders";
 import { formatGHS } from "@/lib/price";
 import { useOrdersStore } from "@/store/ordersStore";
-import type { OrderPayment } from "@/types/payments";
+import type { OrderPayment, PaymentAccount } from "@/types/payments";
 import type { Product } from "@/types/product";
 
 interface OrderItem {
@@ -40,11 +37,12 @@ interface OrderDetail {
   tracking_number?: string | null;
   checked_out_at?: string;
   created_at?: string;
-  vendor?: { name: string } | null;
+  vendor?: { name: string; phone?: string | null; whatsapp?: string | null } | null;
   address?: { line1: string; line2?: string | null; city: string; state?: string | null } | null;
   items?: OrderItem[];
   checkout_group?: string | null;
   payment?: OrderPayment | null;
+  payment_accounts?: PaymentAccount[];
 }
 
 function OrderDetailsContent() {
@@ -59,14 +57,7 @@ function OrderDetailsContent() {
   const updateOrder = useOrdersStore((s) => s.updateOrder);
   const isPending = data?.status === "pending";
   const awaitingReview = isPending && data?.payment?.status === "submitted";
-  const accountsQuery = useQuery({
-    queryKey: ["payments", "accounts"],
-    queryFn: paymentsApi.listAccounts,
-    enabled: isPending,
-  });
-  const accounts = accountsQuery.data ?? [];
-
-  // While under review, pick up the admin's decision without a manual reload.
+  // While under review, pick up the seller's decision without a manual reload.
   useEffect(() => {
     if (!awaitingReview || !refetch) return;
     const id = window.setInterval(() => void refetch(), 30000);
@@ -153,7 +144,9 @@ function OrderDetailsContent() {
               Payment
             </h2>
             {data.payment?.status === "submitted" ? (
-              <p className="text-[15px]">Payment under review. We’ll notify you when it’s confirmed.</p>
+              <p className="text-[15px]">
+                {data.vendor?.name || "GrottoMore"} is checking your payment. We’ll notify you when it’s confirmed.
+              </p>
             ) : (
               <>
                 {data.payment?.status === "rejected" && (
@@ -163,16 +156,8 @@ function OrderDetailsContent() {
                       : "We couldn’t confirm your payment."}
                   </p>
                 )}
-                {accountsQuery.isError && (
-                  <p role="alert" className="text-sm text-destructive">
-                    We couldn’t load the payment accounts. Check your connection and refresh.
-                  </p>
-                )}
-                <PaymentAccountsList accounts={accounts} amount={data.total} />
-                <PaymentProofForm
-                  accounts={accounts}
-                  // Pay this order only: the amount shown is this order's total, not the whole checkout group's
-                  target={{ orderIds: [data.id] }}
+                <SellerPayment
+                  order={data}
                   defaultSenderName={[user?.first_name, user?.last_name].filter(Boolean).join(" ")}
                   onSubmitted={() => {
                     // Flip to "under review" at once, even if the refetch fails

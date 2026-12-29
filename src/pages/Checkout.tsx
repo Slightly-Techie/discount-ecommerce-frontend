@@ -1,18 +1,16 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "react-router-dom";
 import { AlertCircle, CheckCircle2, Info, MapPin, Package, Wallet } from "lucide-react";
 
 import { Layout } from "@/components/Layout";
-import { PaymentAccountsList } from "@/components/PaymentAccountsList";
-import { PaymentProofForm } from "@/components/PaymentProofForm";
+import { type PayableOrder, SellerPayment } from "@/components/SellerPayment";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useIsAuthenticated } from "@/hooks/useAuth";
 import { useCreateAddress } from "@/hooks/useUsers";
-import { orderApi, paymentsApi } from "@/lib/api";
+import { orderApi } from "@/lib/api";
 import { COUPON_KEY } from "@/lib/checkout";
 import { dealPricing } from "@/lib/deal";
 import { orderNumber } from "@/lib/orders";
@@ -35,20 +33,17 @@ interface Address {
   is_default?: boolean;
 }
 
-interface PlacedOrder {
-  id: string;
+interface PlacedOrder extends PayableOrder {
   checkout_group?: string;
-  total: string;
   shipping: string;
   tax: string;
   discount: string;
   shipping_warning?: string;
-  vendor?: { name: string } | null;
 }
 
-
-// Payment is by transfer to GrottoMore's own bank or mobile money accounts; the
-// shopper then submits proof, and an admin confirms it before the order is paid.
+// Shoppers pay each seller directly by bank or mobile money transfer, then submit
+// proof, and that seller confirms it before the order is paid. Checkout splits the
+// cart into one order per seller, so each order is paid on its own.
 const Checkout = () => {
   const { isAuthenticated, isLoading: authLoading, user } = useIsAuthenticated();
   const cart = useCartStore((s) => s.cart);
@@ -62,9 +57,7 @@ const Checkout = () => {
   const [placed, setPlaced] = useState<PlacedOrder[] | null>(null);
   const [addressForm, setAddressForm] = useState({ line1: "", city: "", state: "Greater Accra" });
   const [addressError, setAddressError] = useState<string | null>(null);
-  const [proofSent, setProofSent] = useState(false);
-  const accountsQuery = useQuery({ queryKey: ["payments", "accounts"], queryFn: paymentsApi.listAccounts });
-  const accounts = accountsQuery.data ?? [];
+  const [proofsSent, setProofsSent] = useState<string[]>([]);
 
   useEffect(() => {
     if (isAuthenticated) fetchCart().catch(() => undefined);
@@ -135,9 +128,9 @@ const Checkout = () => {
           <h1 className="text-2xl font-bold">Order placed</h1>
           <p className="text-[15px] text-muted-foreground">
             {placed.length === 1 ? (
-              <>Order <strong className="text-foreground">#{orderNumber(placed[0].id)}</strong>. Send the amount below to pay for it.</>
+              <>Order <strong className="text-foreground">#{orderNumber(placed[0].id)}</strong>. Pay the seller directly using the details below.</>
             ) : (
-              <>Your items come from {placed.length} sellers, so we created {placed.length} orders. Send one payment for the total below.</>
+              <>Your items come from {placed.length} sellers, so we created {placed.length} orders. Pay each seller separately using the details below.</>
             )}
           </p>
           <dl className="w-full rounded-lg border p-5 text-left text-[15px]">
@@ -166,7 +159,7 @@ const Checkout = () => {
                 </div>
               ))}
             <div className="mt-1 flex justify-between border-t pt-2.5 text-lg font-bold">
-              <dt>Send this amount</dt>
+              <dt>{placed.length === 1 ? "Send this amount" : "Total for all sellers"}</dt>
               <dd className="tabular-prices">{formatGHS(total)}</dd>
             </div>
             {address && (
@@ -178,36 +171,33 @@ const Checkout = () => {
               </div>
             )}
           </dl>
-          <div className="flex w-full flex-col gap-4 rounded-lg border p-5 text-left">
-            <h2 className="text-lg font-bold">Send this amount</h2>
-            {accountsQuery.isError ? (
-              <p role="alert" className="flex items-start gap-2 rounded-md bg-destructive-subtle p-3 text-sm text-destructive">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                We couldn’t load the payment accounts. Check your connection and refresh.
-              </p>
-            ) : accountsQuery.isPending ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                Loading payment accounts…
-              </p>
-            ) : (
-              <PaymentAccountsList accounts={accounts} amount={total} />
-            )}
-            {proofSent ? (
-              <p role="status" className="rounded-md bg-save-subtle p-3 text-sm text-save">
-                Thanks — we’re checking your payment. We’ll notify you when it’s confirmed.
-              </p>
-            ) : (
-              <>
-                <h3 className="text-base font-bold">Paid already? Tell us.</h3>
-                <PaymentProofForm
-                  accounts={accounts}
-                  target={placed[0].checkout_group ? { checkoutGroup: placed[0].checkout_group } : { orderIds: placed.map((o) => o.id) }}
+          {placed.map((o) => (
+            <section
+              key={o.id}
+              aria-labelledby={`pay-${o.id}`}
+              className="flex w-full flex-col gap-4 rounded-lg border p-5 text-left"
+            >
+              <h2 id={`pay-${o.id}`} className="text-lg font-bold">
+                Pay {o.vendor?.name || "GrottoMore"}
+                {placed.length > 1 && (
+                  <span className="block text-sm font-normal text-muted-foreground">
+                    Order #{orderNumber(o.id)} · {formatGHS(o.total)}
+                  </span>
+                )}
+              </h2>
+              {proofsSent.includes(o.id) ? (
+                <p role="status" className="rounded-md bg-save-subtle p-3 text-sm text-save">
+                  Thanks. {o.vendor?.name || "We"} will check your payment, and we’ll notify you when it’s confirmed.
+                </p>
+              ) : (
+                <SellerPayment
+                  order={o}
                   defaultSenderName={[user?.first_name, user?.last_name].filter(Boolean).join(" ")}
-                  onSubmitted={() => setProofSent(true)}
+                  onSubmitted={() => setProofsSent((ids) => [...ids, o.id])}
                 />
-              </>
-            )}
-          </div>
+              )}
+            </section>
+          ))}
           {warning && (
             <p className="flex items-start gap-2 rounded-lg bg-deal-subtle p-3 text-left text-sm text-deal-strong">
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -318,22 +308,10 @@ const Checkout = () => {
                 <Wallet className="h-5 w-5 text-primary" aria-hidden="true" />
                 2. How to pay
               </h2>
-              {accountsQuery.isSuccess && accounts.length === 0 ? (
-                <p role="alert" className="flex items-start gap-2 rounded-md bg-deal-subtle p-3 text-sm text-deal-strong">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  Payments are being set up. Please check back soon.
-                </p>
-              ) : accountsQuery.isError ? (
-                <p role="alert" className="flex items-start gap-2 rounded-md bg-destructive-subtle p-3 text-sm text-destructive">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  We couldn’t load the payment accounts. Check your connection and refresh.
-                </p>
-              ) : (
-                <>
-                  <PaymentAccountsList accounts={accounts} />
-                  <p className="text-sm text-muted-foreground">You’ll see the exact amount to send after you place your order.</p>
-                </>
-              )}
+              <p className="text-[15px]">
+                You pay each seller directly, by mobile money or bank transfer. Their payment details and the exact
+                amount appear after you place your order.
+              </p>
             </section>
 
             <section aria-labelledby="summary-heading" className={step}>
@@ -385,7 +363,7 @@ const Checkout = () => {
             )}
 
             <div className="fixed inset-x-0 bottom-0 z-sticky border-t bg-background px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 shadow-lg lg:static lg:border-0 lg:p-0 lg:shadow-none">
-              <Button variant="deal" size="lg" className="w-full" onClick={placeOrder} disabled={placing || !address || accounts.length === 0}>
+              <Button variant="deal" size="lg" className="w-full" onClick={placeOrder} disabled={placing || !address}>
                 {placing ? "Placing order…" : "Place order"}
               </Button>
               {!address && <p className="mt-1.5 text-center text-[13px] text-muted-foreground">Save a delivery address to continue</p>}

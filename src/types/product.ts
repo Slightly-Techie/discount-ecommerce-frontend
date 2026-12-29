@@ -20,7 +20,17 @@ export interface Product {
   source_platform?: string | null;
   source_url?: string | null;
   /** The vendor selling this product; null for GrottoMore's own listings. */
-  vendor?: { id: string; name: string; slug: string } | null;
+  vendor?: {
+    id: string;
+    name: string;
+    slug: string;
+    logo?: string | null;
+    about?: string | null;
+    address?: string | null;
+    phone?: string | null;
+    whatsapp?: string | null;
+    business_email?: string | null;
+  } | null;
   created_at?: string;
   category: {
     id?: string;

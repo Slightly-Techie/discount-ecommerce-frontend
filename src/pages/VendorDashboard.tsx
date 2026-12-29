@@ -7,16 +7,20 @@ import { useToast } from "@/hooks/use-toast";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
-import { AlertTriangle, Store, Info, Package, User as UserIcon, BarChart3, Bell } from "lucide-react";
+import { AlertTriangle, Store, Info, Package, User as UserIcon, BarChart3, Bell, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { VendorProductsPanel } from "@/components/VendorProductsPanel";
+import { SellerPaymentAccounts } from "@/components/admin/PaymentAccountsAdmin";
+import { PaymentsAdmin, type PaymentReviewSource } from "@/components/admin/PaymentsAdmin";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { productApi } from "@/lib/api";
+import { productApi, vendorPaymentsApi } from "@/lib/api";
 import { productKeys } from "@/hooks/useProducts";
 import { isVendorAdmin } from "@/lib/roles";
+
+const SELLER_PAYMENTS: PaymentReviewSource = { key: "vendor", ...vendorPaymentsApi.submissions };
 
 export default function VendorDashboard() {
   const { isAuthenticated, isLoading: authLoading, user } = useIsAuthenticated();
@@ -44,7 +48,15 @@ export default function VendorDashboard() {
     }
     previousStatus.current = vendor?.status;
   }, [vendor?.status, toast, queryClient]);
-  const [activeSection, setActiveSection] = useState<"overview" | "products" | "profile">("overview");
+  const [activeSection, setActiveSection] = useState<"overview" | "products" | "payments" | "profile">("overview");
+
+  // Shoppers can't pay a seller who hasn't said where to send the money.
+  const { data: paymentAccounts } = useQuery({
+    queryKey: ["vendor", "payment-accounts", "check"],
+    queryFn: () => vendorPaymentsApi.accounts.list({ page_size: 1, is_active: true }),
+    enabled: vendor?.status === "approved",
+  });
+  const missingPaymentDetails = vendor?.status === "approved" && paymentAccounts?.count === 0;
 
   const { data: vendorProducts } = useQuery({
     queryKey: productKeys.list({ vendor: vendor?.id }),
@@ -112,6 +124,18 @@ export default function VendorDashboard() {
             >
               <Package className="w-4 h-4 mr-3" />
               Products
+            </button>
+            <button
+              onClick={() => setActiveSection("payments")}
+              disabled={status !== "approved"}
+              className={`flex shrink-0 items-center md:w-full whitespace-nowrap px-4 py-2 rounded-lg text-sm font-medium transition ${
+                activeSection === "payments"
+                  ? "bg-primary text-white shadow-md"
+                  : "hover:bg-gray-100 text-gray-700"
+              } ${status !== "approved" ? "opacity-60 cursor-not-allowed" : ""}`}
+            >
+              <Wallet className="w-4 h-4 mr-3" />
+              Payments
             </button>
             <button
               onClick={() => setActiveSection("profile")}
@@ -203,6 +227,21 @@ export default function VendorDashboard() {
                       )}
                     </>
                   )}
+                </CardContent>
+              </Card>
+            )}
+
+            {missingPaymentDetails && activeSection !== "payments" && (
+              <Card className="mb-6 border-amber-300 bg-amber-50/80">
+                <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="flex items-start gap-2 text-sm">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    Shoppers pay you directly, but you haven’t added a mobile money or bank account yet, so they
+                    can’t pay for your orders.
+                  </p>
+                  <Button size="sm" onClick={() => setActiveSection("payments")}>
+                    Add payment details
+                  </Button>
                 </CardContent>
               </Card>
             )}
@@ -343,6 +382,8 @@ export default function VendorDashboard() {
                           name: formData.get("vendor_name")?.toString() || undefined,
                           business_email: formData.get("vendor_email")?.toString() || undefined,
                           phone: formData.get("vendor_phone")?.toString() || undefined,
+                          whatsapp: formData.get("vendor_whatsapp")?.toString() || undefined,
+                          address: formData.get("vendor_address")?.toString() || undefined,
                           website: formData.get("vendor_website")?.toString() || undefined,
                           about: formData.get("vendor_about")?.toString() || undefined,
                         };
@@ -377,6 +418,26 @@ export default function VendorDashboard() {
                         />
                       </div>
                       <div>
+                        <Label htmlFor="vendor_whatsapp">WhatsApp number</Label>
+                        <Input
+                          id="vendor_whatsapp"
+                          name="vendor_whatsapp"
+                          defaultValue={vendor.whatsapp || ""}
+                          placeholder="e.g. 024 123 4567"
+                          disabled={updateVendor.isPending}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="vendor_address">Location</Label>
+                        <Input
+                          id="vendor_address"
+                          name="vendor_address"
+                          defaultValue={vendor.address || ""}
+                          placeholder="e.g. Makola Market, Accra"
+                          disabled={updateVendor.isPending}
+                        />
+                      </div>
+                      <div>
                         <Label htmlFor="vendor_website">Website</Label>
                         <Input
                           id="vendor_website"
@@ -397,7 +458,7 @@ export default function VendorDashboard() {
                       <div className="flex flex-col-reverse items-stretch sm:flex-row sm:items-center justify-between gap-2 pt-2">
                         <p className="flex items-center gap-2 text-xs text-muted-foreground">
                           <Info className="h-3 w-3" />
-                          Update your store contact and description details.
+                          Shoppers see your phone, WhatsApp and location on your products.
                         </p>
                         <Button type="submit" size="sm" disabled={updateVendor.isPending}>
                           {updateVendor.isPending ? "Saving..." : "Save changes"}
@@ -411,6 +472,17 @@ export default function VendorDashboard() {
                   )}
                 </CardContent>
               </Card>
+            )}
+
+            {activeSection === "payments" && vendor && status === "approved" && (
+              <div className="space-y-8">
+                <p className="text-sm text-muted-foreground">
+                  Shoppers pay you directly into these accounts. When a shopper sends their payment details, check your
+                  statement, then confirm it so the order is marked paid, or reject it with a reason.
+                </p>
+                <PaymentsAdmin source={SELLER_PAYMENTS} />
+                <SellerPaymentAccounts />
+              </div>
             )}
 
             {activeSection === "products" && (

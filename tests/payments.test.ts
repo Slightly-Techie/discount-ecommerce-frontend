@@ -10,6 +10,6 @@ test('screenshotProblem enforces type and 5 MB', () => {
 });
 
 test('accountLine describes an account for dropdowns', () => {
-  const momo = { id: 'a', kind: 'momo', provider: 'MTN MoMo', account_name: 'GrottoMore Ltd', account_number: '0241234567', branch: '', instructions: '', is_active: true, sort_order: 0 } as const;
+  const momo = { id: 'a', vendor: null, kind: 'momo', provider: 'MTN MoMo', account_name: 'GrottoMore Ltd', account_number: '0241234567', branch: '', instructions: '', is_active: true, sort_order: 0 } as const;
   assert.equal(accountLine(momo), 'MTN MoMo · 0241234567 · GrottoMore Ltd');
 });

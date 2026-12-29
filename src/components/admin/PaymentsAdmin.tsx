@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, ImageIcon, Wallet, X } from "lucide-react";
 
 import { adminApi, paymentsApi } from "@/lib/api";
+import type { ListParams, PaginatedResponse } from "@/types/api";
 import { formatGHS } from "@/lib/price";
 import { orderDate, orderNumber } from "@/lib/orders";
 import type { AdminPaymentSubmission, PaymentStatus } from "@/types/payments";
@@ -21,22 +22,36 @@ const STATUS_BADGE: Record<PaymentStatus, { variant: "shipping" | "confirmed" | 
   rejected: { variant: "cancelled", label: "Rejected" },
 };
 
-export function PaymentsAdmin() {
+export interface PaymentReviewSource {
+  /** Query-key prefix, so admin and seller lists are cached apart. */
+  key: string;
+  list: (params: ListParams & { status?: string }) => Promise<PaginatedResponse<AdminPaymentSubmission>>;
+  confirm: (id: string) => Promise<AdminPaymentSubmission>;
+  reject: (id: string, reason: string) => Promise<AdminPaymentSubmission>;
+}
+
+const ADMIN_SOURCE: PaymentReviewSource = { key: "admin", ...adminApi.paymentSubmissions };
+
+/**
+ * The queue of payments shoppers say they sent. Admins see every payment (and can step
+ * in on disputes); a seller passes their own source and sees only payments made to them.
+ */
+export function PaymentsAdmin({ source = ADMIN_SOURCE }: { source?: PaymentReviewSource }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<PaymentStatus>("submitted");
   const list = useAdminList<AdminPaymentSubmission>(
-    ["admin", "payment-submissions", status],
-    (params) => adminApi.paymentSubmissions.list({ ...params, status }),
+    [source.key, "payment-submissions", status],
+    (params) => source.list({ ...params, status }),
   );
   const [confirming, setConfirming] = useState<AdminPaymentSubmission | null>(null);
   const [rejecting, setRejecting] = useState<AdminPaymentSubmission | null>(null);
   const [reason, setReason] = useState("");
   const [proofUrl, setProofUrl] = useState<string | null>(null);
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["admin", "payment-submissions"] });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: [source.key, "payment-submissions"] });
   const confirm = useMutation({
-    mutationFn: (id: string) => adminApi.paymentSubmissions.confirm(id),
+    mutationFn: (id: string) => source.confirm(id),
     onSuccess: () => {
       toast({ title: "Payment confirmed", description: "The orders are now marked paid." });
     },
@@ -48,7 +63,7 @@ export function PaymentsAdmin() {
     },
   });
   const reject = useMutation({
-    mutationFn: ({ id, why }: { id: string; why: string }) => adminApi.paymentSubmissions.reject(id, why),
+    mutationFn: ({ id, why }: { id: string; why: string }) => source.reject(id, why),
     onSuccess: () => {
       toast({ title: "Payment rejected", description: "The shopper has been told why." });
     },

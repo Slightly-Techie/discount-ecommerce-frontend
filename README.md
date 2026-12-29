@@ -94,6 +94,12 @@ Make sure to set the following environment variables in your deployment platform
 
 ```env
 VITE_API_BASE_URL=your_api_base_url
+
+# GrottoMore's support details, shown in the "Contact us" bar at the top of every
+# page and in the footer. Any left unset are hidden; if all are unset, so is the bar.
+VITE_CONTACT_EMAIL=support@example.com
+VITE_CONTACT_PHONE=0240000000
+VITE_CONTACT_WHATSAPP=0240000000
 ```
 
 ## Contributing

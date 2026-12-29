@@ -1,5 +1,9 @@
 export interface PaymentAccount {
   id: string;
+  /** The seller this account belongs to; null for GrottoMore's own accounts. */
+  vendor: string | null;
+  /** Admin views only. */
+  vendor_name?: string | null;
   kind: 'bank' | 'momo';
   provider: string;
   account_name: string;
