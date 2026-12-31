@@ -477,7 +477,8 @@ export default function VendorDashboard() {
             {activeSection === "payments" && vendor && status === "approved" && (
               <div className="space-y-8">
                 <p className="text-sm text-muted-foreground">
-                  Shoppers pay you directly into these accounts. When a shopper sends their payment details, check your
+                  Shoppers pay you directly into these accounts, which show on your product pages and on their orders.
+                  When a shopper sends their payment details, check your
                   statement, then confirm it so the order is marked paid, or reject it with a reason.
                 </p>
                 <PaymentsAdmin source={SELLER_PAYMENTS} />

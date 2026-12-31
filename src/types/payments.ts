@@ -14,6 +14,12 @@ export interface PaymentAccount {
   sort_order: number;
 }
 
+/** The fields a shopper sees, e.g. on a seller's product page. */
+export type PublicPaymentAccount = Pick<
+  PaymentAccount,
+  'id' | 'kind' | 'provider' | 'account_name' | 'account_number' | 'branch' | 'instructions'
+>;
+
 export type PaymentStatus = 'submitted' | 'confirmed' | 'rejected';
 
 export interface OrderPayment {
