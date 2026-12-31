@@ -15,6 +15,7 @@ import { useDealActions } from "@/hooks/useDealActions";
 import { cn } from "@/lib/utils";
 import { formatGHS } from "@/lib/price";
 import { phoneHref, whatsappHref } from "@/lib/contact";
+import { PaymentAccountsList } from "@/components/PaymentAccountsList";
 import { dealPricing, endDetail, productImage, retailerName, shortDate, stockState } from "@/lib/deal";
 import type { Product } from "@/types/product";
 
@@ -362,7 +363,7 @@ const ProductDetail = () => {
 
 export default ProductDetail;
 
-/** The seller's store and contact details. Payment details only appear once an order is placed. */
+/** The seller's store, contact and payment details. */
 function SoldBy({ vendor }: { vendor: NonNullable<Product["vendor"]> }) {
   const contactLink =
     "inline-flex h-11 items-center gap-2 rounded-md border px-4 text-sm font-semibold text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -404,6 +405,12 @@ function SoldBy({ vendor }: { vendor: NonNullable<Product["vendor"]> }) {
               WhatsApp
             </a>
           )}
+        </div>
+      )}
+      {vendor.payment_accounts && vendor.payment_accounts.length > 0 && (
+        <div className="flex flex-col gap-2 border-t pt-3">
+          <h3 className="text-sm font-semibold">Pay {vendor.name} directly</h3>
+          <PaymentAccountsList accounts={vendor.payment_accounts} />
         </div>
       )}
     </section>

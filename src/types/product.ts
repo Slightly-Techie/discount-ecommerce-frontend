@@ -1,3 +1,5 @@
+import type { PublicPaymentAccount } from "@/types/payments";
+
 /** Backend Product.Status choices. */
 export type ProductStatus = "active" | "out_of_stock" | "draft" | "archived";
 
@@ -30,6 +32,8 @@ export interface Product {
     phone?: string | null;
     whatsapp?: string | null;
     business_email?: string | null;
+    /** Where to pay the seller. Filled in on the product detail response only. */
+    payment_accounts?: PublicPaymentAccount[];
   } | null;
   created_at?: string;
   category: {

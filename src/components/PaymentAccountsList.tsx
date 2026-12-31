@@ -2,19 +2,19 @@ import { useState } from "react";
 import { Check, Copy, Landmark, Smartphone } from "lucide-react";
 
 import { formatGHS } from "@/lib/price";
-import type { PaymentAccount } from "@/types/payments";
+import type { PublicPaymentAccount } from "@/types/payments";
 
 export function PaymentAccountsList({
   accounts,
   amount,
   payee,
 }: {
-  accounts: PaymentAccount[];
+  accounts: PublicPaymentAccount[];
   amount?: string | number;
   payee?: string;
 }) {
   const [copied, setCopied] = useState<string | null>(null);
-  const copy = async (a: PaymentAccount) => {
+  const copy = async (a: PublicPaymentAccount) => {
     try {
       await navigator.clipboard.writeText(a.account_number);
       setCopied(a.id);
