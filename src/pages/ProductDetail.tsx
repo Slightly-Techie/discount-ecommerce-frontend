@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { AlertCircle, Ban, CheckCircle2, Clock, Heart, ImageOff, MapPin, MessageCircle, Phone, Share2, Star, Store, Truck } from "lucide-react";
+import { AlertCircle, Ban, CheckCircle2, Clock, Heart, ImageOff, Mail, MapPin, MessageCircle, Phone, Share2, Star, Store, Truck } from "lucide-react";
 
 import { Layout } from "@/components/Layout";
 import { DealCard } from "@/components/DealCard";
@@ -391,7 +391,7 @@ function SoldBy({ vendor }: { vendor: NonNullable<Product["vendor"]> }) {
           {vendor.about && <p className="mt-1 line-clamp-3">{vendor.about}</p>}
         </div>
       </div>
-      {(vendor.phone || vendor.whatsapp) && (
+      {(vendor.phone || vendor.whatsapp || vendor.business_email) && (
         <div className="flex flex-wrap gap-2">
           {vendor.phone && (
             <a href={phoneHref(vendor.phone)} className={contactLink}>
@@ -403,6 +403,12 @@ function SoldBy({ vendor }: { vendor: NonNullable<Product["vendor"]> }) {
             <a href={whatsappHref(vendor.whatsapp)} target="_blank" rel="noreferrer" className={contactLink}>
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               WhatsApp
+            </a>
+          )}
+          {vendor.business_email && (
+            <a href={`mailto:${vendor.business_email}`} className={cn(contactLink, "max-w-full")}>
+              <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">Email {vendor.business_email}</span>
             </a>
           )}
         </div>
